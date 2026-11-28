@@ -106,6 +106,7 @@ public sealed class TagListEditorViewModel : ViewModelBase
             {
                 OnPropertyChanged(nameof(ShowAddButton));
                 OnPropertyChanged(nameof(CanPickExistingTag));
+                OnPropertyChanged(nameof(ShowExistingTagPicker));
                 CommandManager.InvalidateRequerySuggested();
             }
         }
@@ -122,6 +123,11 @@ public sealed class TagListEditorViewModel : ViewModelBase
     /// The existing-tag picker works only while the add panel is closed and the tag limit is not reached.
     /// </summary>
     public bool CanPickExistingTag => !IsAdding && Items.Count < EntryLimits.MaxTagsPerList;
+
+    /// <summary>
+    /// The existing-tag dropdown is shown only when there are tags to pick and the add panel is closed.
+    /// </summary>
+    public bool ShowExistingTagPicker => HasExistingTags && !IsAdding;
 
     public string NewName
     {
@@ -335,6 +341,7 @@ public sealed class TagListEditorViewModel : ViewModelBase
 
         OnPropertyChanged(nameof(HasExistingTags));
         OnPropertyChanged(nameof(CanPickExistingTag));
+        OnPropertyChanged(nameof(ShowExistingTagPicker));
         CommandManager.InvalidateRequerySuggested();
     }
 

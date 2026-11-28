@@ -18,3 +18,4 @@ Status values: Proposed, Accepted, Superseded, Deprecated.
 | [0010](0010-three-panel-layout-and-adaptive-window.md) | Three-panel vault layout and adaptive window | Accepted |
 | [0011](0011-full-area-two-column-editor.md) | Full-area two-column entry editor | Accepted |
 | [0012](0012-entry-icons.md) | Built-in entry icons | Accepted |
+| [0013](0013-ui-polish-baseline.md) | UI polish baseline | Accepted |

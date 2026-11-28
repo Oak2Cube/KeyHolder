@@ -127,6 +127,8 @@ Each panel has its own scrollbar. The window grows to fit the tools and details 
 and scrollbars appear only after that. It never shrinks by itself.
 Scrollbars use the app colors. See [ADR 0010](adr/0010-three-panel-layout-and-adaptive-window.md).
 
+UI polish for this unlocked vault layout is a **completed baseline**. Further UI changes need a justified need and must not break existing views or adjustments without an explicit reason ([ADR 0013](adr/0013-ui-polish-baseline.md)).
+
 #### Search, filter, and sort
 
 - **Search:** the user picks 1 to 6 fields from title, username, email, URL, Record type, and Security category.

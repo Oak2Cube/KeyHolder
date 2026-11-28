@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Windows.Media;
 using KeyHolder.Desktop.Tags;
 using KeyHolder.Domain.Entries;
 using KeyHolder.Domain.Tags;
@@ -32,9 +33,14 @@ public sealed class EntryListItemViewModel
     public EntryIcon Icon => Summary.Metadata.Icon;
 
     /// <summary>
-    /// Tint of <see cref="Icon"/>. Reuses the tag color palette.
+    /// Tint of <see cref="Icon"/> and the title text. Reuses the tag color palette.
     /// </summary>
     public TagColor IconColor => Summary.Metadata.IconColor;
+
+    /// <summary>
+    /// Brush for the title in the list and details (same as the icon tint).
+    /// </summary>
+    public Brush TitleBrush => TagColorPalette.GetBrush(IconColor);
 
     public string Username => Summary.Metadata.Username ?? string.Empty;
 
@@ -76,11 +82,6 @@ public sealed class EntryListItemViewModel
     /// The Deep access level group is shown only when there is a password or notes.
     /// </summary>
     public bool HasSecretFields => HasPassword || HasNotes;
-
-    /// <summary>
-    /// The second line in the list: username, or e-mail when there is no username.
-    /// </summary>
-    public string Subtitle => !string.IsNullOrEmpty(Username) ? Username : Email;
 
     public string UpdatedText => Summary.UpdatedAt.ToLocalTime().ToString("g", CultureInfo.CurrentCulture);
 

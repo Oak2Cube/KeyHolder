@@ -1,4 +1,5 @@
 using System.Collections;
+using System.Collections.ObjectModel;
 using System.ComponentModel;
 using System.Globalization;
 using KeyHolder.Cryptography;
@@ -55,6 +56,7 @@ public sealed class EntryEditorViewModel : ViewModelBase, INotifyDataErrorInfo
     private bool _generatorAvoidAmbiguous;
     private EntryIconOption _selectedIcon;
     private TagColorOption _selectedIconColor;
+    private bool _iconChosenByUser;
 
     private EntryEditorViewModel(
         IEntryRepository repository,
@@ -97,10 +99,12 @@ public sealed class EntryEditorViewModel : ViewModelBase, INotifyDataErrorInfo
             _existingPassword = existingSecret?.Password;
             _originalNotes = existingSecret?.Notes;
             _notes = existingSecret?.Notes ?? string.Empty;
+            _iconChosenByUser = true;
         }
 
-        _selectedIcon = IconCatalog.Options.First(option => option.Icon == icon);
+        _selectedIcon = IconCatalog.OptionFor(icon);
         _selectedIconColor = TagColorPalette.GetOption(iconColor);
+        RebuildIcons();
 
         SaveCommand = new AsyncRelayCommand(SaveAsync, null, ReportError);
         CancelCommand = new RelayCommand(Cancel);
@@ -128,7 +132,14 @@ public sealed class EntryEditorViewModel : ViewModelBase, INotifyDataErrorInfo
     public string Title
     {
         get => _title;
-        set => SetValidated(ref _title, value);
+        set
+        {
+            SetValidated(ref _title, value);
+            if (IsNew && !_iconChosenByUser)
+            {
+                SetSelectedIcon(IconCatalog.OptionFor(IconCatalog.SuggestFromTitle(_title)), fromUser: false);
+            }
+        }
     }
 
     public string Username
@@ -160,9 +171,9 @@ public sealed class EntryEditorViewModel : ViewModelBase, INotifyDataErrorInfo
     public TagListEditorViewModel STags { get; }
 
     /// <summary>
-    /// Built-in icons the user can pick. Users cannot upload their own.
+    /// Built-in icons the user can pick. The current selection is always first.
     /// </summary>
-    public IReadOnlyList<EntryIconOption> Icons { get; } = IconCatalog.Options;
+    public ObservableCollection<EntryIconOption> Icons { get; } = [];
 
     /// <summary>
     /// The 10 icon tint colors (same palette as tags).
@@ -175,19 +186,7 @@ public sealed class EntryEditorViewModel : ViewModelBase, INotifyDataErrorInfo
     public EntryIconOption SelectedIcon
     {
         get => _selectedIcon;
-        set
-        {
-            if (value is null)
-            {
-                return;
-            }
-
-            if (SetProperty(ref _selectedIcon, value))
-            {
-                OnPropertyChanged(nameof(Icon));
-                OnPropertyChanged(nameof(IconColor));
-            }
-        }
+        set => SetSelectedIcon(value, fromUser: true);
     }
 
     /// <summary>
@@ -353,6 +352,45 @@ public sealed class EntryEditorViewModel : ViewModelBase, INotifyDataErrorInfo
         {
             ErrorMessage = string.Empty;
             Validate();
+        }
+    }
+
+    private void SetSelectedIcon(EntryIconOption? value, bool fromUser)
+    {
+        if (value is null)
+        {
+            return;
+        }
+
+        if (!SetProperty(ref _selectedIcon, value, nameof(SelectedIcon)))
+        {
+            if (fromUser)
+            {
+                _iconChosenByUser = true;
+            }
+
+            return;
+        }
+
+        if (fromUser)
+        {
+            _iconChosenByUser = true;
+        }
+
+        OnPropertyChanged(nameof(Icon));
+        RebuildIcons();
+    }
+
+    private void RebuildIcons()
+    {
+        Icons.Clear();
+        Icons.Add(_selectedIcon);
+        foreach (var option in IconCatalog.Options)
+        {
+            if (option.Icon != _selectedIcon.Icon)
+            {
+                Icons.Add(option);
+            }
         }
     }
 

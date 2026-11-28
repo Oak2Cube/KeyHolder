@@ -85,8 +85,8 @@
                     </ItemsControl.ItemTemplate>
                 </ItemsControl>
 
-                <!-- "+" opens the new-tag panel. The existing-tag picker sits right after it and is
-                     disabled while the new-tag panel is open. -->
+                <!-- "+" opens the new-tag panel. The existing-tag picker sits next to it and is
+                     hidden while the new-tag panel is open. -->
                 <StackPanel Margin="0,6,0,0" Orientation="Horizontal">
                     <Button Command="{Binding AddCommand}"
                             Content="+"
@@ -94,11 +94,10 @@
                             ToolTip="Add a tag"
                             Visibility="{Binding ShowAddButton, Converter={StaticResource BoolToVisibility}}" />
                     <StackPanel Orientation="Horizontal"
-                                Visibility="{Binding HasExistingTags, Converter={StaticResource BoolToVisibility}}">
+                                Visibility="{Binding ShowExistingTagPicker, Converter={StaticResource BoolToVisibility}}">
                         <ComboBox MinWidth="180"
                                   ItemsSource="{Binding ExistingTags}"
-                                  SelectedItem="{Binding SelectedExisting}"
-                                  IsEnabled="{Binding CanPickExistingTag}">
+                                  SelectedItem="{Binding SelectedExisting}">
                             <ComboBox.ItemTemplate>
                                 <DataTemplate>
                                     <TextBlock Foreground="{Binding Brush}" Text="{Binding Name}" />
@@ -110,14 +109,19 @@
 
                 <Border Margin="0,6,0,0"
                         Padding="10"
+                        HorizontalAlignment="Left"
                         Background="{StaticResource InputBackgroundBrush}"
                         BorderBrush="{StaticResource BorderBrushColor}"
                         BorderThickness="1"
                         CornerRadius="8"
                         Visibility="{Binding IsAdding, Converter={StaticResource BoolToVisibility}}">
                     <StackPanel>
-                        <TextBlock Style="{StaticResource EditorLabel}" Text="New tag name" />
-                        <TextBox IsVisibleChanged="OnTagNameVisibleChanged"
+                        <TextBlock Style="{StaticResource EditorLabel}"
+                                   Margin="0,0,0,3"
+                                   Text="New tag name" />
+                        <TextBox Width="180"
+                                 HorizontalAlignment="Left"
+                                 IsVisibleChanged="OnTagNameVisibleChanged"
                                  Text="{Binding NewName, UpdateSourceTrigger=PropertyChanged}">
                             <TextBox.InputBindings>
                                 <KeyBinding Key="Return" Command="{Binding OkCommand}" />
@@ -131,8 +135,13 @@
                                    TextWrapping="Wrap"
                                    Visibility="{Binding HasNewNameError, Converter={StaticResource BoolToVisibility}}" />
 
-                        <TextBlock Style="{StaticResource EditorLabel}" Text="Color" />
-                        <ComboBox ItemsSource="{Binding Colors}" SelectedItem="{Binding SelectedColor}">
+                        <TextBlock Style="{StaticResource EditorLabel}"
+                                   Margin="0,8,0,3"
+                                   Text="Color" />
+                        <ComboBox Width="140"
+                                  HorizontalAlignment="Left"
+                                  ItemsSource="{Binding Colors}"
+                                  SelectedItem="{Binding SelectedColor}">
                             <ComboBox.ItemTemplate>
                                 <DataTemplate>
                                     <StackPanel Orientation="Horizontal">
@@ -147,7 +156,7 @@
                             </ComboBox.ItemTemplate>
                         </ComboBox>
 
-                        <StackPanel Margin="0,12,0,0" Orientation="Horizontal">
+                        <StackPanel Margin="0,10,0,0" Orientation="Horizontal">
                             <Button Command="{Binding OkCommand}"
                                     Content="OK"
                                     Style="{StaticResource PrimaryButton}" />
@@ -196,6 +205,25 @@
                          Text="{Binding Notes, UpdateSourceTrigger=PropertyChanged}"
                          TextWrapping="Wrap"
                          VerticalScrollBarVisibility="Auto" />
+
+                <!-- Same spacing as other fields in this column; message rows take space only when visible. -->
+                <TextBlock Style="{StaticResource EditorLabel}"
+                           Foreground="{StaticResource DangerBrush}"
+                           Text="{Binding ValidationSummary}"
+                           TextWrapping="Wrap"
+                           Visibility="{Binding HasErrors, Converter={StaticResource BoolToVisibility}}" />
+                <TextBlock Margin="0,4,0,0"
+                           Foreground="{StaticResource DangerBrush}"
+                           Text="{Binding ErrorMessage}"
+                           TextWrapping="Wrap"
+                           Visibility="{Binding HasErrorMessage, Converter={StaticResource BoolToVisibility}}" />
+
+                <StackPanel Margin="0,14,0,8" Orientation="Horizontal">
+                    <Button Command="{Binding SaveCommand}"
+                            Content="Save"
+                            Style="{StaticResource PrimaryButton}" />
+                    <Button Command="{Binding CancelCommand}" Content="Cancel" />
+                </StackPanel>
             </StackPanel>
 
             <StackPanel Grid.Column="2">
@@ -237,21 +265,21 @@
                 <ContentControl Content="{Binding STags}" ContentTemplate="{StaticResource TagListEditorTemplate}" IsTabStop="False" />
 
                 <TextBlock Style="{StaticResource EditorLabel}" Text="Icon" />
-                <StackPanel Orientation="Horizontal" Margin="0,0,0,8">
-                    <views:EntryIconView Icon="{Binding Icon}"
-                                         IconColor="{Binding IconColor}"
-                                         IconSize="40"
-                                         VerticalAlignment="Top" />
-                    <TextBlock Margin="12,0,0,0"
-                               VerticalAlignment="Center"
-                               Foreground="{StaticResource SecondaryTextBrush}"
-                               Text="{Binding SelectedIcon.Name}" />
-                </StackPanel>
-
-                <ListBox MaxHeight="160"
+                <!-- Compact items: two full icon rows (padding + margin), then scroll. -->
+                <ListBox x:Name="IconPicker"
+                         Height="88"
                          ItemsSource="{Binding Icons}"
                          SelectedItem="{Binding SelectedIcon}"
-                         ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+                         SelectionChanged="OnIconPickerSelectionChanged"
+                         ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                         ScrollViewer.VerticalScrollBarVisibility="Auto">
+                    <ListBox.ItemContainerStyle>
+                        <Style TargetType="ListBoxItem" BasedOn="{StaticResource {x:Type ListBoxItem}}">
+                            <Setter Property="Padding" Value="2" />
+                            <Setter Property="Margin" Value="1" />
+                            <Setter Property="HorizontalContentAlignment" Value="Center" />
+                        </Style>
+                    </ListBox.ItemContainerStyle>
                     <ListBox.ItemsPanel>
                         <ItemsPanelTemplate>
                             <WrapPanel />
@@ -261,14 +289,19 @@
                         <DataTemplate>
                             <views:EntryIconView Icon="{Binding Icon}"
                                                  IconColor="{Binding DataContext.IconColor, RelativeSource={RelativeSource AncestorType=ListBox}}"
-                                                 IconSize="32"
+                                                 IconSize="34"
                                                  ToolTip="{Binding Name}" />
                         </DataTemplate>
                     </ListBox.ItemTemplate>
                 </ListBox>
 
-                <TextBlock Style="{StaticResource EditorLabel}" Text="Icon color" />
-                <ComboBox ItemsSource="{Binding IconColors}" SelectedItem="{Binding SelectedIconColor}">
+                <TextBlock Style="{StaticResource EditorLabel}"
+                           Margin="0,6,0,3"
+                           Text="Icon and title color" />
+                <ComboBox Width="140"
+                          HorizontalAlignment="Left"
+                          ItemsSource="{Binding IconColors}"
+                          SelectedItem="{Binding SelectedIconColor}">
                     <ComboBox.ItemTemplate>
                         <DataTemplate>
                             <StackPanel Orientation="Horizontal">
@@ -284,23 +317,5 @@
                 </ComboBox>
             </StackPanel>
         </Grid>
-
-        <TextBlock Margin="0,10,0,0"
-                   Foreground="{StaticResource DangerBrush}"
-                   Text="{Binding ValidationSummary}"
-                   TextWrapping="Wrap"
-                   Visibility="{Binding HasErrors, Converter={StaticResource BoolToVisibility}}" />
-        <TextBlock Margin="0,4,0,0"
-                   Foreground="{StaticResource DangerBrush}"
-                   Text="{Binding ErrorMessage}"
-                   TextWrapping="Wrap"
-                   Visibility="{Binding HasErrorMessage, Converter={StaticResource BoolToVisibility}}" />
-
-        <StackPanel Margin="0,20,0,8" Orientation="Horizontal">
-            <Button Command="{Binding SaveCommand}"
-                    Content="Save"
-                    Style="{StaticResource PrimaryButton}" />
-            <Button Command="{Binding CancelCommand}" Content="Cancel" />
-        </StackPanel>
     </StackPanel>
 </UserControl>

@@ -148,7 +148,40 @@ public sealed class EntryEditorViewModelTests
         Assert.Equal(EntryIcon.Default, editor.Icon);
         Assert.Equal(TagColor.Default, editor.IconColor);
         Assert.Equal(IconCatalog.Options.Count, editor.Icons.Count);
+        Assert.Equal(editor.SelectedIcon, editor.Icons[0]);
         Assert.Equal(TagColorPalette.Options.Count, editor.IconColors.Count);
+    }
+
+    [Fact]
+    public async Task NewEntryTitleSuggestsAMatchingLetterIcon()
+    {
+        var harness = await Harness.CreateAsync();
+        await harness.Vault.LoadAsync();
+        harness.Vault.NewCommand.Execute(null);
+        var editor = harness.Vault.Editor!;
+
+        editor.Title = "Bank";
+        Assert.Equal(EntryIcon.LetterB, editor.Icon);
+        Assert.Equal(editor.SelectedIcon, editor.Icons[0]);
+
+        editor.Title = "123 numbers";
+        Assert.Equal(EntryIcon.Default, editor.Icon);
+    }
+
+    [Fact]
+    public async Task ManualIconPickIsStickyWhenTitleChanges()
+    {
+        var harness = await Harness.CreateAsync();
+        await harness.Vault.LoadAsync();
+        harness.Vault.NewCommand.Execute(null);
+        var editor = harness.Vault.Editor!;
+        editor.Title = "Bank";
+        editor.SelectedIcon = editor.Icons.Single(option => option.Icon == EntryIcon.Shield);
+
+        editor.Title = "Mail";
+
+        Assert.Equal(EntryIcon.Shield, editor.Icon);
+        Assert.Equal(editor.SelectedIcon, editor.Icons[0]);
     }
 
     [Fact]
@@ -187,5 +220,6 @@ public sealed class EntryEditorViewModelTests
 
         Assert.Equal(EntryIcon.Mail, harness.Vault.Editor!.Icon);
         Assert.Equal(TagColor.Orange, harness.Vault.Editor.IconColor);
+        Assert.Equal(harness.Vault.Editor.SelectedIcon, harness.Vault.Editor.Icons[0]);
     }
 }

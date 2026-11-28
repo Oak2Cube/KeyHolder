@@ -122,15 +122,19 @@ public sealed class TagListEditorViewModelTests
         var (_, editor) = await NewEditorAsync();
         var list = editor.STags;
 
+        Assert.True(list.ShowExistingTagPicker);
+
         list.AddCommand.Execute(null);
 
         Assert.False(list.CanPickExistingTag);
+        Assert.False(list.ShowExistingTagPicker);
         list.SelectedExisting = list.ExistingTags.Single(tag => tag.Name == "Finance");
         Assert.Empty(list.Items);
 
         list.CancelAddCommand.Execute(null);
 
         Assert.True(list.CanPickExistingTag);
+        Assert.True(list.ShowExistingTagPicker);
     }
 
     [Fact]
