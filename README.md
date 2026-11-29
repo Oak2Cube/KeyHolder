@@ -67,6 +67,11 @@ Hide display and clear temporary value
 Clear owned clipboard value after timeout
 ```
 
+After encrypted storage is complete, Milestone 2A adds an optional password-only **Transmit** button next to **Copy**.
+It minimizes KeyHolder, waits 750 milliseconds, verifies that the previously active top-level window and process regained the foreground at an equal or lower Windows integrity level, and sends only the password through Unicode `SendInput`.
+It does not use the clipboard, force focus, elevate KeyHolder, press Tab or Enter, or submit the target form.
+See [ADR 0014](docs/adr/0014-password-auto-type.md).
+
 ## Replica workflow
 
 ```text
@@ -114,7 +119,7 @@ tests/
 docs/
 ```
 
-Build and prove the offline vault first (including search, filter, and sort). Add encrypted durable-replica export/import second. Keep host transfer manual in version 1.
+Build and prove the offline vault first (including search, filter, and sort), then add encrypted storage and guarded password Auto-Type before durable-replica export/import. Keep host transfer manual in version 1.
 
 ## Development
 

@@ -17,7 +17,7 @@ This document maps each main threat to a simple architecture part, where it sits
 ```text
 A: working SQLite  ◄──►  D: desktop app
        │                     │
-       │                     ├──► C: memory/UI/clipboard
+       │                     ├──► C: memory/UI/clipboard/injected input
        │                     │
        └──► B: one durable replica (manual move; temp only during export)
 
@@ -50,6 +50,7 @@ H: build, dependencies, installer, and source repository
 | C20 | Independent extra backup | A tested copy exists outside the app folder when data matters. | Recovers from disk loss or bad replace when the durable replica is not enough. |
 | C21 | Trusted build and dependencies | Reviewed changes, few pinned packages, scanning, and controlled builds reduce bad-code risk. | Protects H. |
 | C22 | Recovery-key wrapping | A separately stored random key provides another wrapping of the vault key. | Allows offline recovery when the master password is forgotten. |
+| C23 | Guarded password Auto-Type | Transmit verifies the remembered foreground top-level window, owning process, and equal-or-lower integrity level before and after minimizing, then uses Unicode `SendInput` for only the password. | Avoids the clipboard while reducing wrong-window disclosure and predictable UIPI failures. |
 
 ## Threat-to-control matrix
 
@@ -77,6 +78,7 @@ H: build, dependencies, installer, and source repository
 | T13 | Another person uses an unlocked PC left alone. | **C17:** idle, sleep, and Windows-lock handling. | **Required** | Exposure remains during the configured unlocked time. |
 | T14 | Another process reads clipboard. | **C18:** unlock only selected secret, copy only its password, clear temporary payload, timeout. | **Partial / accepted** | Clearing cannot undo a copy already made. |
 | T15 | Password or its length is captured from screen. | **C18:** fixed-length placeholder, clear reveal, and short reveal timeout. | **Partial / accepted** | During reveal, screen capture is still possible. |
+| T27 | Auto-Type reaches the wrong field, is blocked by UIPI, or is observed. | **C17, C23:** verify target window, process, and integrity twice; reject inaccessible or higher-integrity targets; do not retry partial input; clear temporary data. | **Partial / accepted** | The exact child control cannot be verified, focus may change after the final check, and keyloggers, hooks, malware, or the receiving process may observe input. |
 
 ### Replicas and host transfer
 
@@ -116,6 +118,8 @@ H: build, dependencies, installer, and source repository
 | Anti-debugging and obfuscation | **Not a dependable control.** |
 | DPAPI vault unlock | **Deferred:** enter the master password each run. |
 | Master-password prompt for every Reveal/Copy | **Not selected initially:** lazy unlock reduces accidental exposure without repeated prompts. |
+| Username/Tab/password/Enter Auto-Type sequences | **Not selected:** Milestone 2A transmits only the selected password and never submits a form. |
+| Elevation, `uiAccess`, or forced foreground activation for Auto-Type | **Rejected:** do not weaken UIPI or Windows focus restrictions to make input injection succeed. |
 
 ## Minimum implementation order
 
@@ -123,6 +127,8 @@ H: build, dependencies, installer, and source repository
 1. Offline fake-data vault with search, filter, and sort
         ↓
 2. C01–C07: split metadata/secret encryption
+        ↓
+2A. C23: guarded password-only Auto-Type
         ↓
 3. C08–C12, C17–C20: durable replica (temp+replace), safe import, lock, clipboard, off-app backup
         ↓

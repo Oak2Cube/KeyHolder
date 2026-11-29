@@ -65,6 +65,7 @@ It does not stop a stolen unlocked Windows session.
 | Two hosts both changed data | No auto-merge; user chooses one full vault | One vault’s changes may be discarded |
 | Export or restore fails halfway | Temp + check + replace; import rollback | Disk failure may need independent off-app copy |
 | Clipboard is observed | Explicit copy and timed clearing | Another process may copy it at once |
+| Auto-Type targets the wrong place or is blocked by UIPI | Verify the remembered foreground window, owning process, and integrity level before Unicode `SendInput` | The exact child control cannot be verified; focus may change after the final check |
 | Unlocked process is controlled by malware | Automatic lock and short secret lifetime | Malware can use the vault key to unlock every secret |
 | Bad dependency or installer | Few dependencies, review, scanning, controlled build | Supply-chain risk cannot be removed fully |
 
@@ -101,10 +102,13 @@ It does not stop a stolen unlocked Windows session.
 - Support filter by d-tags and by s-tags.
 - Support sort by name, date, and importance.
 - Show a fixed `••••••••` password placeholder that does not show real length.
-- Make the secret key and unlock only the selected entry’s secret envelope after clear Reveal, Copy, secret edit, or notes access.
+- Make the secret key and unlock only the selected entry’s secret envelope after clear Reveal, Copy, password Transmit, secret edit, or notes access.
 - Hide a revealed password after a short timeout.
 - Clear temporary selected-entry secret values and the derived secret key when possible.
 - Clear copied passwords after a short configurable time.
+- For password Transmit, verify the remembered target top-level window and process, reject a target with a higher Windows integrity level, minimize KeyHolder, wait 750 milliseconds, verify the same equal-or-lower-integrity target again, and send only the password through Unicode `SendInput`.
+- Never transmit notes, username, Tab, Enter, or form submission; never use the clipboard, forced foreground activation, elevation, `uiAccess`, or a UIPI bypass for Auto-Type.
+- Abort Auto-Type on target, process, token, integrity, or input-count failure; never retry partial input automatically; restore KeyHolder and show only a non-secret explanation.
 - Never replace the working database before checking an imported replica.
 - Keep a limited rollback copy before a safe database swap.
 - Show clear states: dirty (needs export), clean, import offered, conflicted choice.
@@ -131,9 +135,12 @@ They are OK only when the UI clearly shows dirty/export/import state and never q
 - [ ] Sort by name, date, and importance works
 - [ ] Only title is required by validation
 - [ ] Metadata and secret envelopes use different HKDF contexts and checked envelope kinds
-- [ ] Reveal and Copy unlock only the selected entry’s secret envelope
+- [ ] Reveal, Copy, and password Transmit unlock only the selected entry’s secret envelope
 - [ ] Password placeholder length never matches real password length
 - [ ] Reveal timeout hides the password and temporary values are released
+- [ ] Transmit leaves the clipboard unchanged and sends only the exact password to the verified equal-or-lower-integrity target
+- [ ] A changed target, changed process, inaccessible token, or higher-integrity target receives no Auto-Type input
+- [ ] Partial `SendInput` is not retried, temporary data is released when possible, and failure messages contain no secret
 - [ ] Wrong password returns no partial plain text
 - [ ] One-bit changes to protected fields are rejected
 - [ ] Bad replica import never changes local data

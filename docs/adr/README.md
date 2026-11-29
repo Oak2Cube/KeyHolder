@@ -19,3 +19,4 @@ Status values: Proposed, Accepted, Superseded, Deprecated.
 | [0011](0011-full-area-two-column-editor.md) | Full-area two-column entry editor | Accepted |
 | [0012](0012-entry-icons.md) | Built-in entry icons | Accepted |
 | [0013](0013-ui-polish-baseline.md) | UI polish baseline | Accepted |
+| [0014](0014-password-auto-type.md) | Password Auto-Type with guarded SendInput | Proposed |

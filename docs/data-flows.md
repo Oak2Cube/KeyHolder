@@ -181,6 +181,46 @@ Clear temporary secret payload and derived key when possible
 Clear the app’s clipboard value after timeout
 ```
 
+### Password Auto-Type flow (Milestone 2A)
+
+Auto-Type is available through **Transmit**, next to **Copy** in the password row.
+Its tooltip says: **“Click in the password input field first, then press this button.”**
+It transmits only the password; it does not transmit the username or notes, press Tab or Enter, submit a form, reveal the password, or change the clipboard.
+
+```text
+Place the caret in the target password field
+    ↓
+Activate KeyHolder and click Transmit
+    ↓
+Remember the previous non-KeyHolder foreground top-level window
+    ↓
+Check that its process is inspectable and has equal or lower integrity
+    ↓
+Unlock only the selected entry's secret envelope
+    ↓
+Minimize KeyHolder and wait 750 ms
+    ↓
+Verify the same top-level window and process are foreground
+    ↓
+Check its integrity level again
+    ↓
+Send only the password with Unicode SendInput
+    ↓
+Clear temporary password and input buffers when possible
+```
+
+The app aborts before input if the target process or token cannot be inspected, the target has a higher Windows integrity level than KeyHolder, or the restored foreground top-level window or process does not match the remembered target.
+It restores KeyHolder and explains the failure without including secret data.
+It does not elevate itself, request `uiAccess`, force another window to the foreground, or bypass User Interface Privilege Isolation (UIPI).
+
+The top-level-window check cannot prove which child control has focus.
+The user is responsible for placing the caret in the intended password field first.
+A focus change after the final check can still redirect input.
+
+If `SendInput` reports zero or a partial event count, the app does not retry automatically because that could duplicate a partially transmitted password.
+It clears temporary data, restores KeyHolder, and reports a non-secret failure.
+Keyboard hooks, keyloggers, accessibility tools, malware, and the receiving process may still observe the transmitted password.
+
 ---
 
 ## Scenario D — export the durable replica
@@ -334,7 +374,7 @@ The durable replica next to the app is not enough for important data by itself.
 5. Search uses only the user-selected fields (1–6 from title, username, email, URL, d-tags, s-tags).
 6. Filter works for d-tags and s-tags.
 7. Sort works for name, date, and importance.
-8. Reveal and Copy unlock only the selected entry’s secret envelope and use a fixed password placeholder.
+8. Reveal, Copy, and password Transmit unlock only the selected entry’s secret envelope; display keeps a fixed password placeholder, and Transmit leaves the clipboard unchanged.
 9. Each hosted app stores one durable replica next to the app.
 10. Export uses temp + check + replace; leftover temp files are removed.
 11. Replicas move between hosts only by hand.

@@ -78,6 +78,29 @@ Done when SQLite inspection shows no metadata, passwords, or notes; searching/fi
 
 Pause to review the envelope and key lifecycle before you continue.
 
+## Milestone 2A — guarded password Auto-Type
+
+Learn: Windows foreground-window behavior, process tokens and integrity levels, User Interface Privilege Isolation (UIPI), Unicode input injection, and focus-race handling.
+
+Build:
+
+- a **Transmit** button next to **Copy** in the password row
+- tooltip: **“Click in the password input field first, then press this button.”**
+- capture of the previously active non-KeyHolder top-level window and owning process
+- target process-token inspection before decrypting the selected password
+- rejection with a clear non-secret message when the target cannot be inspected or has a higher integrity level than KeyHolder
+- KeyHolder minimization followed by a fixed 750 ms delay
+- a second foreground-window, process, and integrity-level check immediately before input
+- password-only Unicode `SendInput`; no username, notes, Tab, Enter, form submission, clipboard write, or automatic Reveal
+- no `SetForegroundWindow`, elevation, `uiAccess`, or UIPI bypass
+- temporary password and input-buffer cleanup on success, cancellation, and failure
+- no automatic retry after zero or partial `SendInput` completion
+
+Done when automated tests and a Windows smoke test prove that the correct equal-or-lower-integrity target receives the exact Unicode password; a changed foreground window, changed process, higher-integrity target, or token-query failure receives nothing; the clipboard is unchanged; partial input is never retried; temporary values are released when possible; and every failure restores KeyHolder with a non-secret explanation.
+
+This feature cannot verify the exact focused child control and cannot protect injected input from keyloggers, hooks, accessibility software, malware, or the receiving process.
+See [ADR 0014](adr/0014-password-auto-type.md).
+
 ## Milestone 3 — one durable replica (temp + replace)
 
 Learn: consistent SQLite backup, atomic file replace, and bounded parsing.

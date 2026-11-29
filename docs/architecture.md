@@ -55,8 +55,9 @@ The list and details show a 40×40 icon; the editor has a picker after the tag e
 - **search** using a customizable list of fields (choose 1 to 6 from: title, username, email, URL, `d-tags`, `s-tags`)
 - **filter** by `d-tags` and by `s-tags`
 - **sort** by name, date, or importance
+- optional guarded password-only Auto-Type after Milestone 2
 
-Not in version 1: Cloudflare R2 or any automatic remote storage, auto sync, two writers at once, browser extensions, autofill, sharing, file attachments, a web app, passkeys, remote wipe, or server database queries.
+Not in version 1: Cloudflare R2 or any automatic remote storage, auto sync, two writers at once, browser extensions, browser-integrated autofill, sharing, file attachments, a web app, passkeys, remote wipe, or server database queries.
 
 ## 2. System overview
 
@@ -119,6 +120,12 @@ It does not show the real password length.
 Reveal and Copy unlock only the selected entry’s secret part for a short time.
 The notes have their own Reveal and Copy buttons.
 Copy for notes puts only the notes on the clipboard, and it clears after the same timeout as the password.
+
+After Milestone 2, the password row also has **Transmit** next to **Copy**, with the tooltip **“Click in the password input field first, then press this button.”**
+Transmit remembers the previous non-KeyHolder foreground top-level window, rejects an inaccessible or higher-integrity target, minimizes KeyHolder, waits 750 milliseconds, verifies that the same top-level window and process regained the foreground at an equal or lower integrity level, and sends only the password as Unicode `SendInput`.
+It does not use the clipboard, reveal the password, press Tab or Enter, submit a form, force focus, elevate KeyHolder, or request `uiAccess`.
+It cannot verify the exact focused child control or prevent a focus change after the final check.
+See [ADR 0014](adr/0014-password-auto-type.md).
 
 #### Window layout
 
@@ -212,8 +219,8 @@ In SQLite you may only see non-secret technical fields, for example:
 - technical times
 
 Password and notes share one secret envelope.
-So Reveal or Copy must briefly unlock that whole selected secret part.
-The UI shows only the field you asked for, and Copy places only that one field on the clipboard.
+So Reveal, Copy, or password Transmit must briefly unlock that whole selected secret part.
+The UI shows or transmits only the field you asked for: Copy places only that one field on the clipboard, while Transmit sends only the password to the verified foreground top-level target.
 It clears temporary data when it can.
 It never unlocks secret envelopes for other entries.
 
