@@ -32,11 +32,11 @@ For control priorities and accepted limits, see the [threat-control matrix](thre
 The design cannot fully protect against:
 
 - malware, a debugger, keylogger, screen recorder, or admin on an unlocked PC
-- someone who knows the master password or recovery key
+- someone who knows the master password
 - a bad desktop build
 - someone who steals a replica file and guesses a weak master password offline
 - a user who imports the wrong replica on purpose
-- forgotten master password when no recovery key exists
+- forgotten master password: there is no recovery key by design (see [ADR 0015](adr/0015-encrypted-vault-format.md)), so the vault and every copy of it become unreadable
 
 Encryption protects content at rest.
 It does not stop a stolen unlocked Windows session.
@@ -50,7 +50,6 @@ It does not stop a stolen unlocked Windows session.
 | Vault key | Yes | Memory while unlocked; wrapped form at rest |
 | Metadata key | Yes | Made with HKDF context `metadata-v1`; memory while unlocked |
 | Secret key | Yes | Made with HKDF context `secrets-v1`; only during selected secret actions when possible |
-| Recovery key | Yes | User offline copy; never stored in plain text in the app |
 | Metadata fields (including d-tags, s-tags, importance) | Yes at rest | AES-GCM `metadata_envelope`; plain text in memory after unlock for search, filter, and sort |
 | Password and notes | Yes | AES-GCM `secret_envelope`; unlocked briefly only for the selected entry |
 | Working SQLite and durable replica | Yes at rest | Encrypted envelopes; treat files as secret media |
@@ -74,7 +73,7 @@ It does not stop a stolen unlocked Windows session.
 - Never store “hashed entries”; entries must be encrypted because they need to be recovered.
 - Never invent a cipher or change a standard algorithm.
 - Never reuse an AES-GCM nonce with the same key.
-- Make vault keys, recovery keys, salts, and nonces with a crypto random generator.
+- Make vault keys, salts, and nonces with a crypto random generator.
 - Make independent keys with HKDF-SHA-256 using exact format contexts `metadata-v1` and `secrets-v1`.
 - Check vault ID, entry ID, envelope kind, and format version as extra data.
 - Give metadata and secret envelopes independent new nonces and revisions.
@@ -127,22 +126,22 @@ They are OK only when the UI clearly shows dirty/export/import state and never q
 
 ## Checklist before real use
 
-- [ ] SQLite inspection shows no entry plain text
+- [x] SQLite inspection shows no entry plain text
 - [ ] Replica inspection shows no entry plain text or plain vault key
-- [ ] Unlocking, searching, filtering, and sorting never unlock a secret envelope
-- [ ] Search uses only the selected fields (1–6)
-- [ ] Filter by d-tags and s-tags works
-- [ ] Sort by name, date, and importance works
-- [ ] Only title is required by validation
-- [ ] Metadata and secret envelopes use different HKDF contexts and checked envelope kinds
-- [ ] Reveal, Copy, and password Transmit unlock only the selected entry’s secret envelope
-- [ ] Password placeholder length never matches real password length
-- [ ] Reveal timeout hides the password and temporary values are released
-- [ ] Transmit leaves the clipboard unchanged and sends only the exact password to the verified equal-or-lower-integrity target
-- [ ] A changed target, changed process, inaccessible token, or higher-integrity target receives no Auto-Type input
-- [ ] Partial `SendInput` is not retried, temporary data is released when possible, and failure messages contain no secret
-- [ ] Wrong password returns no partial plain text
-- [ ] One-bit changes to protected fields are rejected
+- [x] Unlocking, searching, filtering, and sorting never unlock a secret envelope
+- [x] Search uses only the selected fields (1–6)
+- [x] Filter by d-tags and s-tags works
+- [x] Sort by name, date, and importance works
+- [x] Only title is required by validation
+- [x] Metadata and secret envelopes use different HKDF contexts and checked envelope kinds
+- [x] Reveal, Copy, and password Transmit unlock only the selected entry’s secret envelope
+- [x] Password placeholder length never matches real password length
+- [x] Reveal timeout hides the password and temporary values are released
+- [x] Transmit leaves the clipboard unchanged and sends only the exact password to the verified equal-or-lower-integrity target
+- [x] A changed target, changed process, inaccessible token, or higher-integrity target receives no Auto-Type input
+- [x] Partial `SendInput` is not retried, temporary data is released when possible, and failure messages contain no secret
+- [x] Wrong password returns no partial plain text
+- [x] One-bit changes to protected fields are rejected
 - [ ] Bad replica import never changes local data
 - [ ] Database replace happens only after full authentication
 - [ ] Interrupted restore leaves the old database usable

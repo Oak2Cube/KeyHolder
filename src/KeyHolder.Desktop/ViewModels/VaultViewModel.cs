@@ -8,6 +8,7 @@ using KeyHolder.Desktop.Tags;
 using KeyHolder.Domain.Entries;
 using KeyHolder.Domain.Locking;
 using KeyHolder.Domain.Query;
+using KeyHolder.Domain.Security;
 using KeyHolder.Domain.Tags;
 using SortKey = KeyHolder.Domain.Query.SortKey;
 
@@ -25,12 +26,14 @@ public sealed class VaultViewModel : ViewModelBase
     private readonly IClock _clock;
     private readonly IPasswordGenerator _generator;
     private readonly IDialogService _dialogs;
+    private readonly IVaultSession _session;
 
     private IReadOnlyList<EntrySummary> _summaries = [];
     private TagCatalog _catalog = TagCatalog.Empty;
     private bool _isRebuilding;
     private EntryListItemViewModel? _selectedEntry;
     private EntryEditorViewModel? _editor;
+    private ChangePasswordViewModel? _passwordChange;
     private string _searchText = string.Empty;
     private SortKey _sortKey = SortKey.Importance;
     private bool _isSortDescending = true;
@@ -46,8 +49,12 @@ public sealed class VaultViewModel : ViewModelBase
         IClock clock,
         IPasswordGenerator generator,
         IDialogService dialogs,
-        SecretViewModel secret)
+        SecretViewModel secret,
+        IVaultSession session)
     {
+        ArgumentNullException.ThrowIfNull(session);
+        _session = session;
+
         ArgumentNullException.ThrowIfNull(repository);
         ArgumentNullException.ThrowIfNull(tagColors);
         ArgumentNullException.ThrowIfNull(state);
@@ -67,9 +74,16 @@ public sealed class VaultViewModel : ViewModelBase
         SearchOptions = new SearchOptionsViewModel();
         SearchOptions.SelectionChanged += (_, _) => ApplyQuery();
 
-        NewCommand = new RelayCommand(StartNew, () => Editor is null);
-        EditCommand = new AsyncRelayCommand(StartEditAsync, () => SelectedEntry is not null && Editor is null, ReportError);
-        DeleteCommand = new AsyncRelayCommand(DeleteAsync, () => SelectedEntry is not null && Editor is null, ReportError);
+        NewCommand = new RelayCommand(StartNew, () => Editor is null && PasswordChange is null);
+        ChangePasswordCommand = new RelayCommand(StartChangePassword, () => Editor is null && PasswordChange is null);
+        EditCommand = new AsyncRelayCommand(
+            StartEditAsync,
+            () => SelectedEntry is not null && Editor is null && PasswordChange is null,
+            ReportError);
+        DeleteCommand = new AsyncRelayCommand(
+            DeleteAsync,
+            () => SelectedEntry is not null && Editor is null && PasswordChange is null,
+            ReportError);
         ClearFiltersCommand = new RelayCommand(ClearFilters);
         ResetSortCommand = new RelayCommand(ResetSort);
     }
@@ -85,6 +99,9 @@ public sealed class VaultViewModel : ViewModelBase
     public SecretViewModel Secret { get; }
 
     public ICommand NewCommand { get; }
+
+    /// <summary>Opens the Change master password form. It is the first button in the left tools panel.</summary>
+    public ICommand ChangePasswordCommand { get; }
 
     public ICommand EditCommand { get; }
 
@@ -124,11 +141,27 @@ public sealed class VaultViewModel : ViewModelBase
         }
     }
 
+    /// <summary>The Change master password form, or <see langword="null"/> when it is closed.</summary>
+    public ChangePasswordViewModel? PasswordChange
+    {
+        get => _passwordChange;
+        private set
+        {
+            if (SetProperty(ref _passwordChange, value))
+            {
+                OnPropertyChanged(nameof(IsChangingPassword));
+                NotifyModeChanged();
+            }
+        }
+    }
+
     public bool IsEditing => Editor is not null;
 
-    public bool IsViewing => Editor is null && SelectedEntry is not null;
+    public bool IsChangingPassword => PasswordChange is not null;
 
-    public bool ShowEmptyHint => Editor is null && SelectedEntry is null;
+    public bool IsViewing => Editor is null && PasswordChange is null && SelectedEntry is not null;
+
+    public bool ShowEmptyHint => Editor is null && PasswordChange is null && SelectedEntry is null;
 
     public string SearchText
     {
@@ -231,7 +264,14 @@ public sealed class VaultViewModel : ViewModelBase
                 _editor.Discard();
             }
 
+            if (_passwordChange is not null)
+            {
+                _passwordChange.Completed -= OnPasswordChangeCompleted;
+                _passwordChange.Discard();
+            }
+
             _editor = null;
+            _passwordChange = null;
             _selectedEntry = null;
             _summaries = [];
             _catalog = TagCatalog.Empty;
@@ -252,6 +292,8 @@ public sealed class VaultViewModel : ViewModelBase
         IsDirty = false;
 
         OnPropertyChanged(nameof(Editor));
+        OnPropertyChanged(nameof(PasswordChange));
+        OnPropertyChanged(nameof(IsChangingPassword));
         OnPropertyChanged(nameof(SelectedEntry));
         OnPropertyChanged(nameof(SearchText));
         OnPropertyChanged(nameof(HasActiveFilters));
@@ -286,6 +328,43 @@ public sealed class VaultViewModel : ViewModelBase
             _catalog,
             selected.Summary);
         OpenEditor(editor);
+    }
+
+    private void StartChangePassword()
+    {
+        Secret.Clear();
+
+        var form = new ChangePasswordViewModel(_session);
+        form.Completed += OnPasswordChangeCompleted;
+        PasswordChange = form;
+        StatusMessage = "Changing the master password.";
+    }
+
+    private async void OnPasswordChangeCompleted(object? sender, PasswordChangeCompletedEventArgs e)
+    {
+        if (sender is ChangePasswordViewModel finished)
+        {
+            finished.Completed -= OnPasswordChangeCompleted;
+        }
+
+        PasswordChange = null;
+
+        if (!e.Changed)
+        {
+            StatusMessage = "Master password not changed.";
+            return;
+        }
+
+        try
+        {
+            // The vault header changed, so reload the dirty state shown in the status bar.
+            await LoadAsync();
+            StatusMessage = "Master password changed.";
+        }
+        catch (Exception exception)
+        {
+            ReportError(exception);
+        }
     }
 
     private void OpenEditor(EntryEditorViewModel editor)

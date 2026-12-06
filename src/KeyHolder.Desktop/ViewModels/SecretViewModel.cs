@@ -19,20 +19,23 @@ public sealed class SecretViewModel : ViewModelBase, IDisposable
 
     private readonly IEntryRepository _repository;
     private readonly IClipboardService _clipboard;
+    private readonly IAutoTypeService _autoType;
     private readonly TimedValue<string> _revealedPassword;
     private readonly TimedValue<string> _revealedNotes;
     private readonly DispatcherTimer _timer;
     private Guid? _entryId;
     private string _message = string.Empty;
 
-    public SecretViewModel(IEntryRepository repository, IClipboardService clipboard, IClock clock)
+    public SecretViewModel(IEntryRepository repository, IClipboardService clipboard, IClock clock, IAutoTypeService autoType)
     {
+        ArgumentNullException.ThrowIfNull(autoType);
         ArgumentNullException.ThrowIfNull(repository);
         ArgumentNullException.ThrowIfNull(clipboard);
         ArgumentNullException.ThrowIfNull(clock);
 
         _repository = repository;
         _clipboard = clipboard;
+        _autoType = autoType;
         _revealedPassword = new TimedValue<string>(clock);
         _revealedNotes = new TimedValue<string>(clock);
         _timer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(500) };
@@ -50,6 +53,10 @@ public sealed class SecretViewModel : ViewModelBase, IDisposable
             () => CopyPasswordAsync(),
             () => _entryId is not null,
             ReportError);
+        TransmitPasswordCommand = new AsyncRelayCommand(
+            () => TransmitPasswordAsync(),
+            () => _entryId is not null,
+            ReportTransmitError);
         CopyNotesCommand = new AsyncRelayCommand(
             () => CopyNotesAsync(),
             () => _entryId is not null,
@@ -63,6 +70,12 @@ public sealed class SecretViewModel : ViewModelBase, IDisposable
     public AsyncRelayCommand CopyPasswordCommand { get; }
 
     public AsyncRelayCommand CopyNotesCommand { get; }
+
+    /// <summary>
+    /// Types only the selected entry's password into the previously active window (ADR 0014).
+    /// It does not use the clipboard and does not reveal the password.
+    /// </summary>
+    public AsyncRelayCommand TransmitPasswordCommand { get; }
 
     /// <summary>
     /// The fixed placeholder, or the real password while a Reveal is active.
@@ -193,6 +206,23 @@ public sealed class SecretViewModel : ViewModelBase, IDisposable
         _clipboard.SetSecret(secret.Password, ClipboardTimeout);
         Message = $"Password copied. The clipboard is cleared in {ClipboardTimeout.TotalSeconds:0} seconds.";
     }
+
+    private async Task TransmitPasswordAsync()
+    {
+        if (_entryId is not { } id)
+        {
+            return;
+        }
+
+        var result = await _autoType.TransmitAsync(
+            async () => (await _repository.GetSecretAsync(id))?.Password,
+            () => _entryId == id);
+
+        Message = result.Message;
+    }
+
+    private void ReportTransmitError(Exception exception) =>
+        Message = AutoTypeService.FailedMessage;
 
     private async Task CopyNotesAsync()
     {

@@ -19,6 +19,22 @@ public sealed class LayerDependencyTests
     }
 
     [Fact]
+    public void DomainDoesNotReferenceStorageOrKeyDerivationLibraries()
+    {
+        AssertDoesNotReference(
+            typeof(Domain.AssemblyMarker).Assembly,
+            ["Microsoft.Data.Sqlite", "Konscious.Security.Cryptography.Argon2"]);
+    }
+
+    [Fact]
+    public void CryptographyDoesNotReferenceStorage()
+    {
+        AssertDoesNotReference(
+            typeof(Cryptography.AssemblyMarker).Assembly,
+            ["Microsoft.Data.Sqlite"]);
+    }
+
+    [Fact]
     public void CryptographyDoesNotReferenceOuterLayers()
     {
         AssertDoesNotReference(

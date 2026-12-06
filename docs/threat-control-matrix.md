@@ -49,7 +49,6 @@ H: build, dependencies, installer, and source repository
 | C19 | Redacted logging | Logs contain allowlisted status, never secrets. | Reduces leakage from C and H. |
 | C20 | Independent extra backup | A tested copy exists outside the app folder when data matters. | Recovers from disk loss or bad replace when the durable replica is not enough. |
 | C21 | Trusted build and dependencies | Reviewed changes, few pinned packages, scanning, and controlled builds reduce bad-code risk. | Protects H. |
-| C22 | Recovery-key wrapping | A separately stored random key provides another wrapping of the vault key. | Allows offline recovery when the master password is forgotten. |
 | C23 | Guarded password Auto-Type | Transmit verifies the remembered foreground top-level window, owning process, and equal-or-lower integrity level before and after minimizing, then uses Unicode `SendInput` for only the password. | Avoids the clipboard while reducing wrong-window disclosure and predictable UIPI failures. |
 
 ## Threat-to-control matrix
@@ -65,7 +64,7 @@ H: build, dependencies, installer, and source repository
 | T05 | AES-GCM nonce is reused. | **C05:** only the crypto component makes a new random nonce. | **Required** | Random collision is extremely unlikely, but the design still needs review. |
 | T06 | Unknown or old format is misread. | **C07, C10:** clear versions, limited parser, reject unknown formats. | **Required** | Keep supported upgrade paths few and tested. |
 | T07 | Master password, plain vault key, derived key, or secret payload is saved or logged. | **C03, C18, C19:** saveable models expose only wrapped keys/envelopes; tests scan artifacts for known test secrets. | **Required** | Temporary memory copies remain possible. |
-| T08 | Master password is forgotten. | **C22:** recovery key unwraps the same vault key. | **Required if recovery is offered** | Losing both password and recovery key makes recovery impossible by design. |
+| T08 | Master password is forgotten. | None: no recovery key is offered ([ADR 0015](adr/0015-encrypted-vault-format.md)). The create screen warns about this. | **Partial / accepted** | A forgotten master password makes the vault and all its copies unreadable by design. |
 | T09 | Old copy plus old password survives a password change. | **C03:** current header gets a new wrapper, but old files elsewhere remain. | **Partial / accepted** | Retroactive protection needs full vault-key rotation and history removal, deferred as an advanced step. |
 
 ### Desktop process and clipboard
@@ -117,6 +116,7 @@ H: build, dependencies, installer, and source repository
 | Searchable cloud index | **Not needed:** search locally after unlock. |
 | Anti-debugging and obfuscation | **Not a dependable control.** |
 | DPAPI vault unlock | **Deferred:** enter the master password each run. |
+| Recovery key | **Not selected:** a second credential adds attack surface and review scope; only the master password opens the vault. |
 | Master-password prompt for every Reveal/Copy | **Not selected initially:** lazy unlock reduces accidental exposure without repeated prompts. |
 | Username/Tab/password/Enter Auto-Type sequences | **Not selected:** Milestone 2A transmits only the selected password and never submits a form. |
 | Elevation, `uiAccess`, or forced foreground activation for Auto-Type | **Rejected:** do not weaken UIPI or Windows focus restrictions to make input injection succeed. |

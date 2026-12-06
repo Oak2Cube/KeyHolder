@@ -4,6 +4,7 @@ using KeyHolder.Desktop.Services;
 using KeyHolder.Desktop.ViewModels;
 using KeyHolder.Domain.Entries;
 using KeyHolder.Domain.Locking;
+using KeyHolder.Domain.Security;
 using KeyHolder.Domain.Tags;
 using KeyHolder.Infrastructure.FakeData;
 using KeyHolder.Infrastructure.Persistence;
@@ -15,7 +16,7 @@ public partial class App : Application
 {
     private ServiceProvider? _serviceProvider;
 
-    protected override async void OnStartup(StartupEventArgs e)
+    protected override void OnStartup(StartupEventArgs e)
     {
         base.OnStartup(e);
 
@@ -31,9 +32,10 @@ public partial class App : Application
                     ValidateScopes = true,
                 });
 
-            // Prepare the database before any window can use it.
+            // Prepare the database before any window can use it. The old plaintext Milestone 1 file is deleted;
+            // the demo entries are added after the vault is created (see LockedViewModel).
+            _ = LegacyPlainVaultCleanup.Run(_serviceProvider.GetRequiredService<VaultPaths>());
             _serviceProvider.GetRequiredService<SchemaMigrator>().Migrate();
-            await _serviceProvider.GetRequiredService<FakeDataSeeder>().SeedIfNeededAsync();
 
             _serviceProvider.GetRequiredService<IdleActivityMonitor>().Start();
             _serviceProvider.GetRequiredService<SessionLockMonitor>().Start();
@@ -65,10 +67,13 @@ public partial class App : Application
         services.AddSingleton(sp => new VaultLockPolicy(sp.GetRequiredService<IClock>()));
         services.AddSingleton<IPasswordGenerator, PasswordGenerator>();
 
-        // Infrastructure: one SQLite repository serves all three storage interfaces.
+        // Infrastructure: the master-password session owns the unlocked keys, and one SQLite repository
+        // (which needs those keys) serves all the storage interfaces.
         services.AddSingleton(paths);
         services.AddSingleton<SqliteConnectionFactory>();
         services.AddSingleton<SchemaMigrator>();
+        services.AddSingleton<VaultSession>();
+        services.AddSingleton<IVaultSession>(sp => sp.GetRequiredService<VaultSession>());
         services.AddSingleton<SqliteEntryRepository>();
         services.AddSingleton<IEntryRepository>(sp => sp.GetRequiredService<SqliteEntryRepository>());
         services.AddSingleton<ITagColorStore>(sp => sp.GetRequiredService<SqliteEntryRepository>());
@@ -83,7 +88,14 @@ public partial class App : Application
         services.AddSingleton<SessionLockMonitor>();
 
         // View models and window.
+        services.AddSingleton<IForegroundWindowService, WindowsForegroundWindowService>();
+        services.AddSingleton<IProcessIntegrityService, WindowsProcessIntegrityService>();
+        services.AddSingleton<IKeyboardInputService, WindowsKeyboardInputService>();
+        services.AddSingleton<IAppWindowController, WpfAppWindowController>();
+        services.AddSingleton<IDelayService, TaskDelayService>();
+        services.AddSingleton<IAutoTypeService, AutoTypeService>();
         services.AddSingleton<SecretViewModel>();
+        services.AddSingleton<LockedViewModel>();
         services.AddSingleton<VaultViewModel>();
         services.AddSingleton<MainWindowViewModel>();
         services.AddSingleton<MainWindow>();

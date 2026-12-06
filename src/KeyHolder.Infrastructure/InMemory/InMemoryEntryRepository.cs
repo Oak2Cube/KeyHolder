@@ -1,4 +1,5 @@
 using KeyHolder.Domain.Entries;
+using KeyHolder.Domain.Security;
 using KeyHolder.Domain.Tags;
 using KeyHolder.Infrastructure.FakeData;
 
@@ -13,11 +14,27 @@ public sealed class InMemoryEntryRepository : IEntryRepository, IVaultStateStore
     private readonly object _gate = new();
     private readonly Dictionary<Guid, VaultEntry> _entries = [];
     private readonly Dictionary<(TagKind Kind, string Key), TagColorAssignment> _tagColors = [];
+    private readonly IVaultSession? _session;
     private bool _dirty;
     private bool _seeded;
 
+    public InMemoryEntryRepository()
+    {
+    }
+
+    /// <summary>
+    /// Creates a repository that, like the encrypted one, throws <see cref="VaultLockedException"/>
+    /// while the given session is locked.
+    /// </summary>
+    public InMemoryEntryRepository(IVaultSession session)
+    {
+        ArgumentNullException.ThrowIfNull(session);
+        _session = session;
+    }
+
     public Task<IReadOnlyList<EntrySummary>> ListSummariesAsync(CancellationToken cancellationToken = default)
     {
+        EnsureUnlocked();
         lock (_gate)
         {
             return Task.FromResult<IReadOnlyList<EntrySummary>>(
@@ -27,6 +44,7 @@ public sealed class InMemoryEntryRepository : IEntryRepository, IVaultStateStore
 
     public Task<EntrySummary?> GetSummaryAsync(Guid id, CancellationToken cancellationToken = default)
     {
+        EnsureUnlocked();
         lock (_gate)
         {
             return Task.FromResult(_entries.TryGetValue(id, out var entry) ? entry.ToSummary() : null);
@@ -35,6 +53,7 @@ public sealed class InMemoryEntryRepository : IEntryRepository, IVaultStateStore
 
     public Task<EntrySecret?> GetSecretAsync(Guid id, CancellationToken cancellationToken = default)
     {
+        EnsureUnlocked();
         lock (_gate)
         {
             return Task.FromResult(_entries.TryGetValue(id, out var entry) ? entry.Secret : null);
@@ -43,6 +62,7 @@ public sealed class InMemoryEntryRepository : IEntryRepository, IVaultStateStore
 
     public Task<VaultEntry?> GetAsync(Guid id, CancellationToken cancellationToken = default)
     {
+        EnsureUnlocked();
         lock (_gate)
         {
             return Task.FromResult(_entries.GetValueOrDefault(id));
@@ -51,6 +71,7 @@ public sealed class InMemoryEntryRepository : IEntryRepository, IVaultStateStore
 
     public Task<IReadOnlyList<TagColorAssignment>> ListTagColorsAsync(CancellationToken cancellationToken = default)
     {
+        EnsureUnlocked();
         lock (_gate)
         {
             return Task.FromResult<IReadOnlyList<TagColorAssignment>>([.. _tagColors.Values]);
@@ -62,6 +83,7 @@ public sealed class InMemoryEntryRepository : IEntryRepository, IVaultStateStore
         IReadOnlyCollection<TagColorAssignment>? tagColors = null,
         CancellationToken cancellationToken = default)
     {
+        EnsureUnlocked();
         ArgumentNullException.ThrowIfNull(entry);
 
         var valid = entry with
@@ -94,6 +116,7 @@ public sealed class InMemoryEntryRepository : IEntryRepository, IVaultStateStore
         IReadOnlyCollection<TagColorAssignment>? tagColors = null,
         CancellationToken cancellationToken = default)
     {
+        EnsureUnlocked();
         ArgumentNullException.ThrowIfNull(metadata);
 
         var normalizedMetadata = EntryValidator.EnsureValid(metadata);
@@ -122,6 +145,7 @@ public sealed class InMemoryEntryRepository : IEntryRepository, IVaultStateStore
 
     public Task<bool> DeleteAsync(Guid id, CancellationToken cancellationToken = default)
     {
+        EnsureUnlocked();
         lock (_gate)
         {
             var removed = _entries.Remove(id);
@@ -137,6 +161,7 @@ public sealed class InMemoryEntryRepository : IEntryRepository, IVaultStateStore
 
     public Task<bool> GetLocalChangedSinceReplicaAsync(CancellationToken cancellationToken = default)
     {
+        EnsureUnlocked();
         lock (_gate)
         {
             return Task.FromResult(_dirty);
@@ -148,6 +173,7 @@ public sealed class InMemoryEntryRepository : IEntryRepository, IVaultStateStore
         IReadOnlyCollection<TagColorAssignment>? tagColors = null,
         CancellationToken cancellationToken = default)
     {
+        EnsureUnlocked();
         ArgumentNullException.ThrowIfNull(entries);
 
         var colors = TagColorAssignments.Normalize(tagColors);
@@ -172,6 +198,14 @@ public sealed class InMemoryEntryRepository : IEntryRepository, IVaultStateStore
             PruneUnusedTagColors();
             _seeded = true;
             return Task.FromResult(true);
+        }
+    }
+
+    private void EnsureUnlocked()
+    {
+        if (_session is { IsUnlocked: false })
+        {
+            throw new VaultLockedException();
         }
     }
 

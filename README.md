@@ -67,7 +67,7 @@ Hide display and clear temporary value
 Clear owned clipboard value after timeout
 ```
 
-After encrypted storage is complete, Milestone 2A adds an optional password-only **Transmit** button next to **Copy**.
+Milestone 2A adds an optional password-only **Transmit** button next to **Copy**.
 It minimizes KeyHolder, waits 750 milliseconds, verifies that the previously active top-level window and process regained the foreground at an equal or lower Windows integrity level, and sends only the password through Unicode `SendInput`.
 It does not use the clipboard, force focus, elevate KeyHolder, press Tab or Enter, or submit the target form.
 See [ADR 0014](docs/adr/0014-password-auto-type.md).
@@ -93,6 +93,7 @@ Whole-vault replacement is used instead of field merging. Edit on one host at a 
 ## Documents
 
 - [Architecture](docs/architecture.md) — system structure, entry model, one durable replica
+- [Envelope format](docs/envelope-format.md) — encrypted envelope, context, and vault header bytes
 - [Step-by-step data flows](docs/data-flows.md) — local use, search/filter/sort, export, import, restore
 - [Security model](docs/security-model.md) — assets, threats, limitations, and verification checklist
 - [Threat-control matrix](docs/threat-control-matrix.md) — plain-language controls mapped to threats and deliberate simplifications
@@ -109,7 +110,7 @@ global.json                     # pinned .NET SDK
 .github/workflows/ci.yml        # Windows restore/build/test + main-branch artifact
 src/
   KeyHolder.Domain/             # entries, validation, search/filter/sort, lock policy, repository interfaces
-  KeyHolder.Cryptography/       # narrow, reviewed boundary: secure-random password generator (encryption in Milestone 2)
+  KeyHolder.Cryptography/       # narrow, reviewed boundary: password generator, Argon2id/HKDF/AES-256-GCM envelopes, vault key wrapping
   KeyHolder.Infrastructure/     # SQLite repository + migrations, in-memory repository, fake-data seeder
   KeyHolder.Desktop/            # WPF views, view models (MVVM), clipboard/idle/session adapters
 tests/
@@ -123,9 +124,20 @@ Build and prove the offline vault first (including search, filter, and sort), th
 
 ## Development
 
-Milestones 0 and 1 are implemented. The application starts locked. **Unlock has no master password yet** and opens a local vault of **fake demo data** stored **unencrypted** in `%LOCALAPPDATA%\KeyHolder\working.sqlite` (see [ADR 0009](docs/adr/0009-interim-plain-fake-data-schema.md)). A warning banner is always visible. Do not enter real credentials until the encrypted vault (Milestone 2) is implemented and reviewed.
+Milestones 0, 1, 2 (encrypted local vault), and 2A (guarded password Auto-Type) are implemented. The application starts locked. On first run it shows **Create vault**: you choose a **master password** and the app creates an **encrypted** vault in `%LOCALAPPDATA%\KeyHolder\vault.sqlite` filled with **fake demo data** (see [ADR 0015](docs/adr/0015-encrypted-vault-format.md) and the [envelope format](docs/envelope-format.md)). The old plaintext `working.sqlite` from Milestone 1 is deleted at startup. Only the master password opens the vault: **there is no recovery key, so a forgotten master password cannot be recovered.** A warning banner is always visible. Do not enter real credentials until the envelope and key lifecycle has been reviewed.
 
-What works in Milestone 1:
+What is new in Milestone 2:
+
+- Create vault and Unlock screens with a master password (Argon2id, random vault key, HKDF, AES-256-GCM envelopes; metadata and secrets are encrypted separately)
+- **Change master password** button above **+ New entry** in the left panel; it re-checks the current password and rewraps the vault key without touching entries
+- searching, filtering, and sorting use unlocked metadata only; Reveal and Copy open only the selected entry's secret envelope
+
+What is new in Milestone 2A:
+
+- **Transmit** next to **Copy** in the password row types only the selected password into the previously active window, without the clipboard (see [ADR 0014](docs/adr/0014-password-auto-type.md))
+- before decrypting, it checks that the other window can be inspected and does not run at a higher Windows integrity level; after minimizing and a fixed 750 ms wait it re-checks the same window, process, and integrity level, and it never retries a zero or partial send
+
+What works from Milestone 1:
 
 - create, edit, and delete entries; title is required, everything else is optional (username, email, URL, d-tags, s-tags, importance, password, notes)
 - search in 1 to 6 chosen fields, filter by d-tags and s-tags, sort by name, date, or importance
@@ -134,11 +146,12 @@ What works in Milestone 1:
 - the password always shows `••••••••`; Reveal (10 s) and Copy (20 s clipboard timeout) read only the selected entry's secret on demand; the notes have their own Reveal and Copy buttons with the same timing
 - a status-bar indicator for changes since the last replica export (the export itself arrives in Milestone 3)
 
-The demo data is created once. To start over, close the app and delete `%LOCALAPPDATA%\KeyHolder\working.sqlite`.
+The demo data is created once, when the vault is created. To start over (this also forgets the master password), close the app and delete `%LOCALAPPDATA%\KeyHolder\vault.sqlite`.
 
 #### Manual smoke checklist
 
-1. Launch, press **Unlock**: ten `Fake ...` entries appear and the status bar shows "No local changes".
+0. First launch: **Create vault** asks for the master password twice (at least 12 characters; mismatches and short passwords show an error) and warns that it cannot be recovered. After creating, ten `Fake ...` entries appear. Lock, then unlock: a wrong password shows one generic error; the right one opens the vault. Open `vault.sqlite` in a hex or text viewer: no titles, tags, passwords, or notes are visible.
+1. Launch and unlock with the master password: ten `Fake ...` entries appear and the status bar shows "No local changes".
 2. **New entry** with only a title: it saves and shows the default key icon in the list and details; an empty title shows an error and does not save. Open the editor again: pick another icon and an icon color under the tag editors, save, and check the 40×40 icon in the list and before the details title.
 3. Edit it (importance, a generated password), save; then delete it and confirm. The status bar now shows "Changed since last replica export".
 4. Tags: in the editor (it covers the whole vault area, in two columns) press **+** under **Record type** or **Security category**. The add panel opens; **OK** stays dimmed for an empty or invalid name (commas, semicolons, duplicates, more than 50 characters). Choose an existing tag from the first dropdown (its name and color are filled in) or type a new name, pick a color, press **OK**. The tag appears in its color with a **-** button, and **+** is below it. Check that the dropdowns are dark and readable. Save: the tag has the same color in the list line, the detail chips, and the **Filter by tags** list. Change a tag's color on one entry and check that it changes on every entry. Remove a tag from the last entry that used it (or delete that entry): it disappears from the editor dropdown and from filters. **Cancel** in the editor discards new colors.
@@ -147,7 +160,10 @@ The demo data is created once. To start over, close the app and delete `%LOCALAP
 7. Filter by an s-tag such as `Finance`, add a d-tag, then **Clear filters**.
 8. Sort by Name, Date, and Importance, with and without **Descending**.
 9. Select an entry: the password shows `••••••••`. **Reveal** shows it for about 10 seconds; **Copy** puts it on the clipboard, which clears after about 20 seconds. The notes row has the same **Reveal** and **Copy** buttons.
+9a. **Transmit (Milestone 2A).** Open Notepad and click in its text area. Switch to KeyHolder (do not close Notepad), select an entry and hover over **Transmit**: the tooltip reads "Click in the password input field first, then press this button." Press it: KeyHolder minimizes, and after about a second Notepad receives exactly the entry's password (including any non-ASCII characters) with no Tab, Enter, or newline. The clipboard is unchanged (paste elsewhere to check it still holds your previous content) and the password was not revealed in KeyHolder.
+9b. **Transmit refusals.** (a) With every other window closed or minimized, press **Transmit**: KeyHolder shows "No other window to type into..." and nothing is typed. (b) Start Notepad **as administrator**, click in it, switch to KeyHolder, press **Transmit**: KeyHolder stays visible and says the other window runs with higher privileges; nothing is typed. (c) Click in Notepad, switch to KeyHolder, press **Transmit** and immediately switch to a different window before the 750 ms pass (for example with `Alt+Tab`): nothing is typed and KeyHolder returns with "the active window changed". (d) The **notes** row has no **Transmit** button.
 10. Layout: the vault has three panels (tools, entry list, details). Expand Search, Sort, and Filter: the window grows until everything fits without scrollbars. Shrink the window by hand (or use a small screen): scrollbars appear only in the panel that overflows, and the window does not shrink on its own. Press **+ New entry**: the editor replaces the three panels, Title has the cursor, and the form has two columns; **Cancel** brings the panels back. Check that the scrollbars are dark and thin, including in the list and in dropdowns.
+10a. **Change master password** is the first button in the left panel, above **+ New entry**. Press it: a full-area form asks for the current, new, and confirm password; a wrong current password or a mismatch shows an error and changes nothing. After a successful change the status bar shows "Changed since last replica export". Lock and unlock: the old password fails and the new one works.
 11. Press **Lock**, then Unlock: the search box, selection, and revealed values are gone.
 12. Unlock and wait 5 minutes without touching the mouse or keyboard, or press `Win+L`: the vault is locked when you return.
 

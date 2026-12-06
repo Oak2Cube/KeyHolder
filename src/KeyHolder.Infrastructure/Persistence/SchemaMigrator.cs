@@ -68,7 +68,7 @@ public sealed class SchemaMigrator
     }
 
     internal static IReadOnlyList<IMigration> DefaultMigrations { get; } =
-        [new InitialSchemaMigration(), new TagColorMigration(), new IconMigration()];
+        [new EncryptedSchemaMigration()];
 
     /// <summary>
     /// The newest schema version this build understands.

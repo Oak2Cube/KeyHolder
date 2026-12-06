@@ -129,7 +129,8 @@ See [ADR 0014](adr/0014-password-auto-type.md).
 
 #### Window layout
 
-The unlocked view has three panels: tools (new entry, search, sort, filter), entry list, and details. While an entry is created or edited, a full-area two-column editor replaces the three panels ([ADR 0011](adr/0011-full-area-two-column-editor.md)).
+The unlocked view has three panels: tools (change master password, new entry, search, sort, filter), entry list, and details.
+The **Change master password** button is the first item in the tools panel, above **+ New entry**; it opens a full-area form (current, new, and confirm password) that replaces the three panels until it is saved or cancelled. While an entry is created or edited, a full-area two-column editor replaces the three panels ([ADR 0011](adr/0011-full-area-two-column-editor.md)).
 Each panel has its own scrollbar. The window grows to fit the tools and details panels up to the monitor work area,
 and scrollbars appear only after that. It never shrinks by itself.
 Scrollbars use the app colors. See [ADR 0010](adr/0010-three-panel-layout-and-adaptive-window.md).
@@ -166,8 +167,9 @@ secret key + AES-256-GCM ───► secret envelopes
 The master password is never saved or uploaded.
 It makes a password key.
 That key unlocks the random vault key.
-If you change the master password, only the wrapping changes.
-Entry ciphertext does not need to change.
+If you change the master password, only the wrapping changes: the app checks the current password, makes a new salt, and wraps the same vault key again in one transaction.
+Entry ciphertext does not change.
+The master password is the only credential; there is no recovery key, so a forgotten password cannot be recovered.
 
 HKDF keeps keys apart.
 Metadata and secrets must not use the same key.
@@ -226,22 +228,24 @@ It never unlocks secret envelopes for other entries.
 
 ## 5. Local SQLite model
 
-> **Milestone 1 note:** until the encrypted vault (Milestone 2), the `entry` table keeps the same two groups as plain columns
-> (`title`, `username`, ... and `password`, `notes`) with separate revisions, and holds fake data only.
-> See [ADR 0009](adr/0009-interim-plain-fake-data-schema.md). The schema below is the Milestone 2 target.
+The file is `vault.sqlite` (see [ADR 0015](adr/0015-encrypted-vault-format.md) and the [envelope format](envelope-format.md)).
+The plain Milestone 1 schema ([ADR 0009](adr/0009-interim-plain-fake-data-schema.md)) is gone; the old `working.sqlite` is deleted at startup.
 
-Suggested tables:
+Tables:
 
 ```text
 vault
   id, crypto_version, kdf_parameters, salt,
-  wrapped_vault_key, recovery_wrapped_vault_key,
+  wrapped_vault_key, fake_data_seeded,
   created_at, updated_at
 
 entry
   id, vault_id, metadata_envelope, secret_envelope,
-  metadata_revision, secret_revision, is_deleted,
+  metadata_revision, secret_revision,
   created_at, updated_at
+
+vault_blob
+  vault_id, kind, envelope, revision     ← tag colors (kind = tag-colors), sealed with the metadata key
 
 replica_state
   vault_id, replica_path,
@@ -359,7 +363,7 @@ For important data, also:
 - keep at least one independent encrypted copy **outside** the app folder
 - test restore on a clean machine
 - keep import rollback copies for a limited time
-- explain that losing both the master password and recovery key makes data unreadable forever
+- explain that losing the master password makes data unreadable forever (there is no recovery key, see [ADR 0015](adr/0015-encrypted-vault-format.md))
 
 Old copies the user kept elsewhere stay unlockable with their original wrapping.
 A master-password change does not protect those old files from someone who already has them and the old password.

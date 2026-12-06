@@ -80,12 +80,14 @@ True disaster recovery needs an independent copy outside the app folder.
 3. Argon2id makes a password key from the password, salt, and saved cost settings.
 4. The app makes a separate random 256-bit vault key.
 5. AES-GCM wraps the vault key with the password key.
-6. If recovery is on, a random recovery key makes a second wrapping of the same vault key.
-7. SQLite stores the salt, KDF settings, wrapped vault key, and empty entry set.
-8. The master password and password key are cleared as soon as possible.
-9. The vault stays unlocked with the vault key in memory.
-10. The durable replica may be missing until the first export.
-11. No network is needed.
+6. SQLite stores the salt, KDF settings, wrapped vault key, and empty entry set.
+7. The master password and password key are cleared as soon as possible.
+8. The vault stays unlocked with the vault key in memory.
+9. The durable replica may be missing until the first export.
+10. No network is needed.
+
+There is no recovery key: the master password is the only way to open the vault, and a forgotten password cannot be recovered.
+The create screen says so.
 
 ---
 
@@ -331,15 +333,18 @@ base ────────┤
 
 ## Scenario J — change the master password
 
-1. The unlocked app checks the current password.
-2. It makes a new Argon2id salt.
-3. The new password makes a new password key.
-4. That key creates a new wrapping of the same vault key.
-5. SQLite replaces the vault-header wrapping in one safe step.
-6. Local state becomes dirty until the next export.
-7. The next durable replica contains the new wrapping.
+1. The unlocked user presses **Change master password**, the first button in the left tools panel, above **+ New entry**.
+2. A full-area form asks for the current password, the new password, and the new password again.
+3. Domain checks require the new password to be long enough, to match the confirmation, and to differ from the current one.
+4. The app checks the current password: Argon2id with the stored salt, then AES-GCM must unwrap the vault key. On failure it shows a generic error and changes nothing.
+5. It makes a new Argon2id salt.
+6. The new password makes a new password key.
+7. That key creates a new wrapping of the same vault key.
+8. SQLite replaces `salt` and `wrapped_vault_key` in one transaction. A failure rolls back and the old password stays valid.
+9. Local state becomes dirty until the next export.
+10. The next durable replica contains the new wrapping.
 
-Entries do not need re-encryption.
+Entries do not need re-encryption: entry envelope bytes and revisions stay identical.
 Old replica files the user kept elsewhere still use the old wrapping.
 
 ---

@@ -152,7 +152,7 @@ public sealed class SecretViewModelTests
     {
         var harness = await Harness.CreateAsync();
         var counting = new CountingRepository(harness.Repository);
-        var secret = new SecretViewModel(counting, harness.Clipboard, harness.Clock);
+        var secret = new SecretViewModel(counting, harness.Clipboard, harness.Clock, harness.AutoType);
         var bank = (await harness.Repository.ListSummariesAsync()).Single(entry => entry.Metadata.Title == "Fake Bank");
 
         secret.SetEntry(bank.Id);

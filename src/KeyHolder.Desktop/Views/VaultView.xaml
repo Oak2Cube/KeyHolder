@@ -112,6 +112,9 @@
                     <DataTrigger Binding="{Binding IsEditing}" Value="True">
                         <Setter Property="Visibility" Value="Collapsed" />
                     </DataTrigger>
+                    <DataTrigger Binding="{Binding IsChangingPassword}" Value="True">
+                        <Setter Property="Visibility" Value="Collapsed" />
+                    </DataTrigger>
                 </Style.Triggers>
             </Style>
         </Grid.Style>
@@ -135,6 +138,12 @@
                               HorizontalScrollBarVisibility="Disabled"
                               VerticalScrollBarVisibility="Auto">
                 <StackPanel Margin="0,0,8,0">
+                    <Button Margin="0,0,0,10"
+                            HorizontalAlignment="Stretch"
+                            Command="{Binding ChangePasswordCommand}"
+                            Content="Change master password"
+                            ToolTip="Change the master password that opens this vault" />
+
                     <Button Margin="0,0,0,10"
                             HorizontalAlignment="Stretch"
                             Command="{Binding NewCommand}"
@@ -453,6 +462,9 @@
                                                     Command="{Binding Secret.RevealPasswordCommand}"
                                                     Content="{Binding Secret.RevealPasswordLabel}" />
                                             <Button Command="{Binding Secret.CopyPasswordCommand}" Content="Copy" />
+                                            <Button Command="{Binding Secret.TransmitPasswordCommand}"
+                                                    Content="Transmit"
+                                                    ToolTip="Click in the password input field first, then press this button." />
                                         </StackPanel>
                                     </Grid>
                                 </StackPanel>
@@ -510,6 +522,25 @@
                 <ContentControl.ContentTemplate>
                     <DataTemplate>
                         <views:EntryEditorView />
+                    </DataTemplate>
+                </ContentControl.ContentTemplate>
+            </ContentControl>
+        </ScrollViewer>
+    </Border>
+
+    <!-- Change master password: a form that fills the whole vault area until Change or Cancel. -->
+    <Border Padding="24"
+            Background="{StaticResource CardBackgroundBrush}"
+            BorderBrush="{StaticResource BorderBrushColor}"
+            BorderThickness="1"
+            CornerRadius="14"
+            Visibility="{Binding IsChangingPassword, Converter={StaticResource BoolToVisibility}}">
+        <ScrollViewer HorizontalScrollBarVisibility="Auto"
+                      VerticalScrollBarVisibility="Auto">
+            <ContentControl Content="{Binding PasswordChange}">
+                <ContentControl.ContentTemplate>
+                    <DataTemplate>
+                        <views:ChangePasswordView />
                     </DataTemplate>
                 </ContentControl.ContentTemplate>
             </ContentControl>

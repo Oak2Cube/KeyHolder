@@ -1,6 +1,6 @@
 # ADR 0014 — Password Auto-Type with guarded SendInput
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-11-29
 - **Milestone:** 2A
 

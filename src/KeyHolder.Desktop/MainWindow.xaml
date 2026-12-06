@@ -134,7 +134,7 @@
             </Grid>
         </Border>
 
-        <!-- Fake-data warning, always visible. -->
+        <!-- Prototype warning, always visible. -->
         <Border Grid.Row="1"
                 Padding="16,8"
                 Background="#3B2F0B"
@@ -160,7 +160,8 @@
         </Border>
 
         <views:LockedView Grid.Row="2"
-                          Visibility="{Binding IsLocked, Converter={StaticResource BoolToVisibility}}" />
+                          DataContext="{Binding Locked}"
+                          Visibility="{Binding DataContext.IsLocked, RelativeSource={RelativeSource AncestorType=Window}, Converter={StaticResource BoolToVisibility}}" />
 
         <views:VaultView Grid.Row="2"
                          DataContext="{Binding Vault}"

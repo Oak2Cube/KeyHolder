@@ -4,7 +4,8 @@ namespace KeyHolder.Domain.Entries;
 
 /// <summary>
 /// Stores vault entries. The UI depends on this interface only, so the storage format
-/// (plain columns now, encrypted envelopes later) never leaks into view models.
+/// (encrypted envelopes) never leaks into view models. Calls made while the vault is locked throw
+/// <see cref="Security.VaultLockedException"/>.
 /// </summary>
 public interface IEntryRepository
 {

@@ -1,5 +1,3 @@
-using KeyHolder.Domain.Entries;
-using KeyHolder.Domain.Tags;
 using KeyHolder.Infrastructure.Persistence;
 using Microsoft.Data.Sqlite;
 
@@ -19,101 +17,65 @@ public sealed class SchemaMigratorTests : IDisposable
         migrator.Migrate();
 
         Assert.Equal(migrator.LatestVersion, migrator.GetCurrentVersion());
-        Assert.True(migrator.LatestVersion >= 1);
-        Assert.Contains("entry", TableNames(), StringComparer.Ordinal);
-        Assert.Contains("vault", TableNames(), StringComparer.Ordinal);
-        Assert.Contains("replica_state", TableNames(), StringComparer.Ordinal);
+        Assert.Equal(1, migrator.LatestVersion);
+        var tables = TableNames();
+        Assert.Contains("vault", tables, StringComparer.Ordinal);
+        Assert.Contains("entry", tables, StringComparer.Ordinal);
+        Assert.Contains("vault_blob", tables, StringComparer.Ordinal);
+        Assert.Contains("replica_state", tables, StringComparer.Ordinal);
     }
 
     [Fact]
-    public void TagColorTableIsCreatedByMigrationTwo()
+    public void PlaintextTagColorTableDoesNotExist()
     {
-        var migrator = new SchemaMigrator(_vault.CreateFactory());
-
-        migrator.Migrate();
-
-        Assert.True(migrator.LatestVersion >= 2);
-        Assert.Contains("tag_color", TableNames(), StringComparer.Ordinal);
-    }
-
-    [Fact]
-    public void VersionOneDatabaseUpgradesAndKeepsItsEntries()
-    {
-        new SchemaMigrator(_vault.CreateFactory(), [new InitialSchemaMigration()]).Migrate();
-        var vaultId = ReadVaultId();
-        using (var connection = _vault.CreateFactory().Open())
-        {
-            using var insert = connection.CreateCommand();
-            insert.CommandText = """
-                INSERT INTO entry (id, vault_id, title, d_tags, created_at, updated_at)
-                VALUES ('11111111-1111-1111-1111-111111111111', $vault, 'Old entry', '["Email"]', 'now', 'now')
-                """;
-            insert.Parameters.AddWithValue("$vault", vaultId);
-            insert.ExecuteNonQuery();
-        }
+        new SchemaMigrator(_vault.CreateFactory()).Migrate();
 
         Assert.DoesNotContain("tag_color", TableNames(), StringComparer.Ordinal);
-
-        var migrator = new SchemaMigrator(_vault.CreateFactory());
-        migrator.Migrate();
-
-        Assert.Equal(migrator.LatestVersion, migrator.GetCurrentVersion());
-        Assert.Contains("tag_color", TableNames(), StringComparer.Ordinal);
-        Assert.Equal(1, CountRows("entry"));
-        Assert.Equal(0, CountRows("tag_color"));
-        Assert.Equal(vaultId, ReadVaultId());
     }
 
     [Fact]
-    public void IconColumnsAreAddedByMigrationThree()
+    public void EntryTableHasNoPlaintextFieldColumns()
     {
-        new SchemaMigrator(_vault.CreateFactory(), [new InitialSchemaMigration(), new TagColorMigration()]).Migrate();
-        Assert.DoesNotContain("icon", EntryColumns(), StringComparer.Ordinal);
-        Assert.DoesNotContain("icon_color", EntryColumns(), StringComparer.Ordinal);
-
-        var migrator = new SchemaMigrator(_vault.CreateFactory());
-        migrator.Migrate();
-
-        Assert.True(migrator.LatestVersion >= 3);
-        Assert.Contains("icon", EntryColumns(), StringComparer.Ordinal);
-        Assert.Contains("icon_color", EntryColumns(), StringComparer.Ordinal);
-    }
-
-    [Fact]
-    public async Task OldEntriesReadAsDefaultIconAfterMigrationThree()
-    {
-        new SchemaMigrator(_vault.CreateFactory(), [new InitialSchemaMigration(), new TagColorMigration()]).Migrate();
-        var vaultId = ReadVaultId();
-        using (var connection = _vault.CreateFactory().Open())
-        {
-            using var insert = connection.CreateCommand();
-            insert.CommandText = """
-                INSERT INTO entry (id, vault_id, title, d_tags, s_tags, created_at, updated_at)
-                VALUES ('22222222-2222-2222-2222-222222222222', $vault, 'Old', '[]', '[]', '2026-01-01T00:00:00.0000000Z', '2026-01-01T00:00:00.0000000Z')
-                """;
-            insert.Parameters.AddWithValue("$vault", vaultId);
-            insert.ExecuteNonQuery();
-        }
-
         new SchemaMigrator(_vault.CreateFactory()).Migrate();
 
+        var columns = Columns("entry");
+
+        Assert.Equal(
+            ["id", "vault_id", "metadata_envelope", "secret_envelope", "metadata_revision", "secret_revision", "created_at", "updated_at"],
+            columns);
+    }
+
+    [Fact]
+    public void VaultTableHasNoRecoveryColumn()
+    {
+        new SchemaMigrator(_vault.CreateFactory()).Migrate();
+
+        var columns = Columns("vault");
+
+        Assert.DoesNotContain(columns, c => c.Contains("recovery", StringComparison.OrdinalIgnoreCase));
+        Assert.Contains("wrapped_vault_key", columns, StringComparer.Ordinal);
+        Assert.Contains("salt", columns, StringComparer.Ordinal);
+        Assert.Contains("kdf_parameters", columns, StringComparer.Ordinal);
+    }
+
+    [Fact]
+    public void MigrationDoesNotCreateAVaultRowBecauseThePasswordDecidesThat()
+    {
+        new SchemaMigrator(_vault.CreateFactory()).Migrate();
+
+        Assert.Equal(0, CountRows("vault"));
+        Assert.Equal(0, CountRows("replica_state"));
+    }
+
+    [Fact]
+    public void VaultBlobRejectsAnUnknownKind()
+    {
         var repository = _vault.CreateMigratedRepository();
-        var summary = await repository.GetSummaryAsync(Guid.Parse("22222222-2222-2222-2222-222222222222"));
-        Assert.Equal(EntryIcon.Default, summary?.Metadata.Icon);
-        Assert.Equal(TagColor.Default, summary?.Metadata.IconColor);
-    }
-
-    [Fact]
-    public void TagColorTableRejectsAnUnknownKind()
-    {
-        new SchemaMigrator(_vault.CreateFactory()).Migrate();
-        var vaultId = ReadVaultId();
+        Assert.NotNull(repository);
+        var vaultId = _vault.ReadVaultId();
         using var connection = _vault.CreateFactory().Open();
         using var command = connection.CreateCommand();
-        command.CommandText = """
-            INSERT INTO tag_color (vault_id, kind, name_key, name, color)
-            VALUES ($vault, 'x', 'EMAIL', 'Email', 'Blue')
-            """;
+        command.CommandText = "INSERT INTO vault_blob (vault_id, kind, envelope) VALUES ($vault, 'x', x'00')";
         command.Parameters.AddWithValue("$vault", vaultId);
 
         Assert.Throws<SqliteException>(() => command.ExecuteNonQuery());
@@ -122,14 +84,13 @@ public sealed class SchemaMigratorTests : IDisposable
     [Fact]
     public void MigratingTwiceKeepsTheSameVaultId()
     {
-        var migrator = new SchemaMigrator(_vault.CreateFactory());
-        migrator.Migrate();
-        var firstId = ReadVaultId();
+        _ = _vault.CreateMigratedRepository();
+        var firstId = _vault.ReadVaultId();
 
-        migrator.Migrate();
+        new SchemaMigrator(_vault.CreateFactory()).Migrate();
         new SchemaMigrator(_vault.CreateFactory()).Migrate();
 
-        Assert.Equal(firstId, ReadVaultId());
+        Assert.Equal(firstId, _vault.ReadVaultId());
         Assert.Equal(1, CountRows("vault"));
         Assert.Equal(1, CountRows("replica_state"));
     }
@@ -211,34 +172,22 @@ public sealed class SchemaMigratorTests : IDisposable
         using var connection = _vault.CreateFactory().Open();
         using var command = connection.CreateCommand();
         command.CommandText = """
-            INSERT INTO entry (id, vault_id, title, created_at, updated_at)
-            VALUES ('x', 'no-such-vault', 'T', 'now', 'now')
+            INSERT INTO entry (id, vault_id, metadata_envelope, secret_envelope, created_at, updated_at)
+            VALUES ('x', 'no-such-vault', x'00', x'00', 'now', 'now')
             """;
 
         Assert.Throws<SqliteException>(() => command.ExecuteNonQuery());
     }
 
-    [Fact]
-    public void BlankTitleIsRejectedByTheDatabaseToo()
-    {
-        new SchemaMigrator(_vault.CreateFactory()).Migrate();
-        var vaultId = ReadVaultId();
-        using var connection = _vault.CreateFactory().Open();
-        using var command = connection.CreateCommand();
-        command.CommandText = """
-            INSERT INTO entry (id, vault_id, title, created_at, updated_at)
-            VALUES ('x', $vault, '   ', 'now', 'now')
-            """;
-        command.Parameters.AddWithValue("$vault", vaultId);
-
-        Assert.Throws<SqliteException>(() => command.ExecuteNonQuery());
-    }
-
-    private List<string> EntryColumns()
+    private List<string> Columns(string table)
     {
         using var connection = _vault.CreateFactory().Open();
         using var command = connection.CreateCommand();
-        command.CommandText = "PRAGMA table_info(entry)";
+
+        // The table name comes from this test file, never from input.
+#pragma warning disable CA2100
+        command.CommandText = $"PRAGMA table_info({table})";
+#pragma warning restore CA2100
         using var reader = command.ExecuteReader();
         var names = new List<string>();
         while (reader.Read())
@@ -262,14 +211,6 @@ public sealed class SchemaMigratorTests : IDisposable
         }
 
         return names;
-    }
-
-    private string ReadVaultId()
-    {
-        using var connection = _vault.CreateFactory().Open();
-        using var command = connection.CreateCommand();
-        command.CommandText = "SELECT id FROM vault";
-        return (string)command.ExecuteScalar()!;
     }
 
     private int CountRows(string table)

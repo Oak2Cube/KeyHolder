@@ -1,6 +1,6 @@
 # ADR 0002 — Per-entry encryption envelopes
 
-- **Status:** Proposed (accept in Milestone 2)
+- **Status:** Accepted (implemented in Milestone 2)
 - **Date:** TBD
 
 ## Context

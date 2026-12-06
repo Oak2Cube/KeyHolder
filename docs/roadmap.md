@@ -57,6 +57,10 @@ Done when fake create/read/update/delete data survives restart, search/filter/so
 
 ## Milestone 2 — encrypted local vault
 
+**Status: implemented.**
+Only the master password opens the vault; there is no recovery key (see [ADR 0015](adr/0015-encrypted-vault-format.md)).
+The byte formats are in the [envelope format](envelope-format.md).
+
 Learn: threat modeling, password key derivation, authenticated encryption, key wrapping, and binary serialization.
 
 Build:
@@ -70,15 +74,21 @@ Build:
 - metadata unlock for title, username, email, URL, `d-tags`, `s-tags`, and importance
 - lazy selected-entry secret unlock for password and notes
 - Reveal timeout and selected-entry Copy flow
-- password-change rewrapping
-- optional recovery-key wrapping
-- wrong-password, envelope-kind swap, tamper, lazy-unlock, and random round-trip tests
+- create-vault and unlock screens (master password only; a forgotten password cannot be recovered)
+- **Change master password** button above **+ New entry** in the left tools panel of the unlocked vault view:
+  - a form with current, new, and confirm password
+  - the current password is checked with Argon2id before anything changes
+  - the vault key is rewrapped under a new salt in one SQLite transaction; entry envelopes are not touched
+- wrong-password, envelope-kind swap, tamper, lazy-unlock, change-password, and random round-trip tests
 
 Done when SQLite inspection shows no metadata, passwords, or notes; searching/filtering/sorting never unlock secret envelopes; Reveal/Copy unlocks only the selected entry’s secret envelope; and every changed protected field is rejected.
+Also, after a password change the old password stops working, the new one opens the vault, entry envelope bytes and revisions are identical, and a wrong current password or a failure in the middle of the change leaves the old password valid.
 
 Pause to review the envelope and key lifecycle before you continue.
 
 ## Milestone 2A — guarded password Auto-Type
+
+**Status: implemented.**
 
 Learn: Windows foreground-window behavior, process tokens and integrity levels, User Interface Privilege Isolation (UIPI), Unicode input injection, and focus-race handling.
 

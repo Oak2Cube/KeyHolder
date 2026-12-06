@@ -45,10 +45,8 @@ public sealed class SqliteEntryRepositoryTests : EntryRepositoryContract
         await firstRun.UpdateAsync(edited.Id, new EntryMetadata("After"), new EntrySecret("FAKE-after"), T0.AddDays(1));
         await firstRun.DeleteAsync(removed.Id);
 
-        // A new factory, migrator, and repository on the same file behave like an app restart.
-        var factory = _vault.CreateFactory();
-        new SchemaMigrator(factory).Migrate();
-        var secondRun = _vault.CreateRepository(factory);
+        // A new factory, migrator, session (unlocked with the password), and repository behave like an app restart.
+        var secondRun = _vault.CreateMigratedRepository();
 
         var summaries = await secondRun.ListSummariesAsync();
         Assert.Equal(["After", "Kept"], summaries.Select(s => s.Metadata.Title).Order().ToArray());
@@ -163,20 +161,20 @@ public sealed class SqliteEntryRepositoryTests : EntryRepositoryContract
     }
 
     [Fact]
-    public async Task UnknownStoredColorFallsBackToDefaultAndIsNotListed()
+    public async Task DamagedTagColorBlobIsRejectedNotIgnored()
     {
         var repository = _vault.CreateMigratedRepository();
+        await repository.AddAsync(
+            VaultEntry.Create(new EntryMetadata("A", DTags: ["Email"]), EntrySecret.Empty, T0),
+            [new TagColorAssignment(TagKind.Data, "Email", TagColor.Blue)]);
         using (var connection = _vault.CreateFactory().Open())
         {
             using var command = connection.CreateCommand();
-            command.CommandText = """
-                INSERT INTO tag_color (vault_id, kind, name_key, name, color)
-                SELECT id, 'd', 'EMAIL', 'Email', 'Chartreuse' FROM vault
-                """;
+            command.CommandText = "UPDATE vault_blob SET envelope = zeroblob(40)";
             command.ExecuteNonQuery();
         }
 
-        Assert.Empty(await repository.ListTagColorsAsync());
+        await Assert.ThrowsAsync<KeyHolder.Cryptography.CryptoFormatException>(() => repository.ListTagColorsAsync());
     }
 
     [Fact]

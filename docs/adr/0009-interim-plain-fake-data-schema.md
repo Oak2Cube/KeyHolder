@@ -1,6 +1,6 @@
 ﻿# ADR 0009 — Interim plain-column schema for fake data (Milestone 1)
 
-- **Status:** Accepted (Milestone 1 only; superseded by the envelope schema in Milestone 2)
+- **Status:** Superseded by [ADR 0015](0015-encrypted-vault-format.md) (accepted for Milestone 1 only)
 - **Date:** 2026-11-08
 
 ## Context

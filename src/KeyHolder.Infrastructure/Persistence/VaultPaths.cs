@@ -5,10 +5,22 @@ namespace KeyHolder.Infrastructure.Persistence;
 /// </summary>
 public sealed record VaultPaths(string WorkingDatabasePath)
 {
-    public const string WorkingDatabaseFileName = "working.sqlite";
+    /// <summary>The encrypted vault file name (ADR 0015).</summary>
+    public const string WorkingDatabaseFileName = "vault.sqlite";
+
+    /// <summary>The unencrypted Milestone 1 file that is deleted at startup.</summary>
+    public const string LegacyPlainDatabaseFileName = "working.sqlite";
 
     /// <summary>
-    /// <c>%LOCALAPPDATA%\KeyHolder\working.sqlite</c>.
+    /// The old plaintext Milestone 1 database next to the encrypted vault.
+    /// </summary>
+    public string LegacyPlainDatabasePath =>
+        Path.Combine(
+            Path.GetDirectoryName(Path.GetFullPath(WorkingDatabasePath)) ?? string.Empty,
+            LegacyPlainDatabaseFileName);
+
+    /// <summary>
+    /// <c>%LOCALAPPDATA%\KeyHolder\vault.sqlite</c>.
     /// </summary>
     public static VaultPaths Default() =>
         ForDirectory(Path.Combine(
